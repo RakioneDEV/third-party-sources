@@ -1,0 +1,1 @@
+libthai.tar.xz: https://github.com/tlwg/libthai.git commit e10e6af55634a993e60e80521ab03b1947044f38 (v0.1.30)

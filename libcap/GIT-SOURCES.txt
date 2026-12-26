@@ -1,0 +1,1 @@
+libcap.tar.xz: https://git.kernel.org/pub/scm/libs/libcap/libcap.git commit a1fef85d27d0ee12729a64d1c9b2183c6007e56a (sig-libcap-2.78)

@@ -1,0 +1,1 @@
+glib-networking.tar.xz: https://gitlab.gnome.org/GNOME/glib-networking.git commit ece5af2e7ffafe974c5c6ed6195000ff26a82aa5 (2.90.1)

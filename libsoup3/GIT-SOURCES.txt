@@ -1,0 +1,1 @@
+libsoup.tar.xz: https://gitlab.gnome.org/GNOME/libsoup.git commit 27fa5759121a68889bc39f598caff3754849ae7a (3.8.2)

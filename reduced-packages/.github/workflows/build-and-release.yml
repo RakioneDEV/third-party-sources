@@ -1,0 +1,248 @@
+name: build & release packages
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+on:
+  schedule:
+    - cron: "0 3 1/5 * *"
+    - cron: "17 15 * * *" # Native architectures
+  workflow_dispatch:
+    inputs:
+      ONE_PACKAGE:
+        description: 'Set to the name of only one package to be built, package name only without -nano or -mini'
+        required: false
+        default: ''
+      ARCH:
+        description: 'Set to build all packages for only this architecture (aarch64, x86_64, riscv64, loongarch64, ppc64le, ppc64), leaves the default of all architectures when empty'
+        required: false
+        default: ''
+      FORCE_BUILD:
+        description: 'Do not set unless you need to: 1 = build even if this version is already released, 2 = build even if the upstream version does not match (dangerous), 3 = both'
+        required: false
+        default: '0'
+      SKIP_EMULATED:
+        description: 'Set to 1 to skip the emulated architectures (riscv64, loongarch64, ppc64le, ppc64) and only build x86_64/aarch64'
+        required: false
+        default: '0'
+      REGENERATE_INDEX_ONLY:
+        description: 'Set to 1 to skip building packages and only regenerate packages.txt'
+        required: false
+        default: '0'
+jobs:
+  build:
+    name: "Build: ${{ matrix.script }} (${{ matrix.arch }})"
+    if: ${{ github.event.schedule != '0 3 1/5 * *' && github.event.inputs.REGENERATE_INDEX_ONLY != '1' && (github.event.inputs.ARCH == '' || github.event.inputs.ARCH == 'x86_64' || github.event.inputs.ARCH == 'aarch64') }}
+    permissions:
+      actions: read
+      security-events: write
+      contents: write
+    runs-on: ${{ matrix.runs-on }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        script:
+          - libxml2-mini
+          - qt6-base-mini
+          - gtk3-mini
+          - gtk4-mini
+          - ffmpeg-mini
+          - ffmpeg-nano
+          - sdl2_image-mini
+          - x265-mini
+          - opus-mini
+          - mesa-mini
+          - mesa-nano
+          - mangohud-mini
+          - icu-mini
+          - kiconthemes-mini
+          - libdecor-mini
+          - intel-media-driver-mini
+          - glycin-mini
+          # - gtk2-mini # upstream inactive, not built for now
+          - webkit2gtk-4.1-mini
+        arch: [x86_64, aarch64]
+        include:
+          - arch: x86_64
+            platform: linux/amd64
+            runs-on: ubuntu-24.04
+          - arch: aarch64
+            platform: linux/arm64
+            runs-on: ubuntu-24.04-arm
+        exclude:
+          - arch: aarch64
+            script: intel-media-driver-mini
+    container:
+      image: ghcr.io/pkgforge-dev/archlinux:${{ matrix.arch }}
+      options: --cap-add=SYS_ADMIN --security-opt seccomp=unconfined
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: time_macros,file_macro,include_file_mtime,include_file_ctime
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: set up ccache
+        if: ${{ (github.event.inputs.ONE_PACKAGE == '' || contains(matrix.script, github.event.inputs.ONE_PACKAGE)) && (github.event.inputs.ARCH == '' || matrix.arch == github.event.inputs.ARCH) }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ runner.os }}-ccache-${{ matrix.script }}-${{ matrix.arch }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-ccache-${{ matrix.script }}-${{ matrix.arch }}-
+
+      - name: prepare container
+        if: ${{ (github.event.inputs.ONE_PACKAGE == '' || contains(matrix.script, github.event.inputs.ONE_PACKAGE)) && (github.event.inputs.ARCH == '' || matrix.arch == github.event.inputs.ARCH) }}
+        run: /bin/sh ./bin/prepare-build
+
+      - name: build package
+        if: ${{ (github.event.inputs.ONE_PACKAGE == '' || contains(matrix.script, github.event.inputs.ONE_PACKAGE)) && (github.event.inputs.ARCH == '' || matrix.arch == github.event.inputs.ARCH) }}
+        env:
+          FORCE_BUILD: ${{ github.event.inputs.FORCE_BUILD }}
+          ONE_PACKAGE:  ${{ github.event.inputs.ONE_PACKAGE }}
+        run: /bin/sh ./bin/build-package ${{ matrix.script }}.sh
+
+      - name: Upload artifact
+        if: ${{ hashFiles('dist/*.pkgver') != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ format('{0}-{1}', matrix.script, matrix.arch) }}
+          path: "dist"
+
+      # release as soon as this package finishes instead of waiting for the
+      # whole matrix to complete
+      - name: release
+        if: ${{ github.ref_name == 'main' && hashFiles('dist/*.pkgver') != '' }}
+        uses: softprops/action-gh-release@e598afbe1493e6b1bafb1f389cabb956eab91231 # v3.0.3
+        with:
+          name: "Continuous build"
+          tag_name: continuous
+          prerelease: false
+          make_latest: true
+          target_commitish: ${{ github.sha }}
+          files: |
+            dist/*.pkg.tar.zst
+            dist/*.pkgver
+
+  # foreign arches run through qemu user emulation, only the packages that
+  # are confirmed to build are part of the matrix for now
+  build-emulated:
+    name: "Build: ${{ matrix.script }} (${{ matrix.arch }})"
+    if: ${{ github.event.schedule != '17 15 * * *' && github.event.inputs.REGENERATE_INDEX_ONLY != '1' && github.event.inputs.SKIP_EMULATED != '1' && (github.event.inputs.ARCH == '' || (github.event.inputs.ARCH != 'x86_64' && github.event.inputs.ARCH != 'aarch64')) }}
+    permissions:
+      actions: read
+      security-events: write
+      contents: write
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        script:
+          - icu-mini
+          - libxml2-mini
+          - opus-mini
+          - mesa-mini
+          - mesa-nano
+          - glycin-mini
+          - libdecor-mini
+        arch: [riscv64, loongarch64, ppc64le, ppc64]
+        include:
+          - { arch: riscv64, platform: linux/riscv64 }
+          - { arch: loongarch64, platform: linux/loong64 }
+          - { arch: ppc64le, platform: linux/ppc64le }
+          - { arch: ppc64, platform: linux/ppc64 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: set up qemu
+        if: ${{ (github.event.inputs.ONE_PACKAGE == '' || contains(matrix.script, github.event.inputs.ONE_PACKAGE)) && (github.event.inputs.ARCH == '' || matrix.arch == github.event.inputs.ARCH) }}
+        run: |
+          # if binfmt_misc is not mounted on the host, qemu registers in a
+          # throwaway mount namespace and foreign containers fail with
+          # "exec format error"
+          if ! mountpoint -q /proc/sys/fs/binfmt_misc; then
+            sudo modprobe binfmt_misc || true
+            sudo mount -t binfmt_misc binfmt_misc /proc/sys/fs/binfmt_misc
+          fi
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-user-static
+          # make sure the handlers actually landed in the host kernel
+          sudo systemctl restart systemd-binfmt 2>/dev/null || sudo /usr/lib/systemd/systemd-binfmt 2>/dev/null || true
+          for emu in riscv64 loongarch64 ppc64 ppc64le; do
+            grep -q enabled "/proc/sys/fs/binfmt_misc/qemu-$emu"
+          done
+
+      - name: set up ccache
+        if: ${{ (github.event.inputs.ONE_PACKAGE == '' || contains(matrix.script, github.event.inputs.ONE_PACKAGE)) && (github.event.inputs.ARCH == '' || matrix.arch == github.event.inputs.ARCH) }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}/.ccache
+          key: ${{ runner.os }}-ccache-${{ matrix.script }}-${{ matrix.arch }}-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-ccache-${{ matrix.script }}-${{ matrix.arch }}-
+
+      - name: build package
+        if: ${{ (github.event.inputs.ONE_PACKAGE == '' || contains(matrix.script, github.event.inputs.ONE_PACKAGE)) && (github.event.inputs.ARCH == '' || matrix.arch == github.event.inputs.ARCH) }}
+        env:
+          FORCE_BUILD: ${{ github.event.inputs.FORCE_BUILD }}
+          ONE_PACKAGE: ${{ github.event.inputs.ONE_PACKAGE }}
+          CCACHE_DIR: ${{ github.workspace }}/.ccache
+          CCACHE_COMPILERCHECK: content
+          CCACHE_SLOPPINESS: time_macros,file_macro,include_file_mtime,include_file_ctime
+        run: |
+          docker run --rm --platform ${{ matrix.platform }} \
+            --cap-add=SYS_ADMIN --security-opt seccomp=unconfined \
+            -e CCACHE_DIR=/repo/.ccache -e CCACHE_COMPILERCHECK=content \
+            -e CCACHE_SLOPPINESS='time_macros,file_macro,include_file_mtime,include_file_ctime' \
+            -e FORCE_BUILD="$FORCE_BUILD" -e ONE_PACKAGE="$ONE_PACKAGE" \
+            -e GITHUB_REPOSITORY="$GITHUB_REPOSITORY" \
+            -v "$PWD":/repo -w /repo \
+            ghcr.io/pkgforge-dev/archlinux:${{ matrix.arch }} \
+            /bin/sh -euc '/bin/sh ./bin/prepare-build && /bin/sh ./bin/build-package ${{ matrix.script }}.sh'
+
+      - name: Upload artifact
+        if: ${{ hashFiles('dist/*.pkgver') != '' }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ${{ format('{0}-{1}', matrix.script, matrix.arch) }}
+          path: "dist"
+
+      # release as soon as this package finishes instead of waiting for the
+      # whole matrix to complete
+      - name: release
+        if: ${{ github.ref_name == 'main' && hashFiles('dist/*.pkgver') != '' }}
+        uses: softprops/action-gh-release@e598afbe1493e6b1bafb1f389cabb956eab91231 # v3.0.3
+        with:
+          name: "Continuous build"
+          tag_name: continuous
+          prerelease: false
+          make_latest: true
+          target_commitish: ${{ github.sha }}
+          files: |
+            dist/*.pkg.tar.zst
+            dist/*.pkgver
+
+  # Runs after the build matrix finishes (and standalone when REGENERATE_INDEX_ONLY=1)
+  # to publish packages.txt to the continuous release.
+  update-index:
+    name: "Update packages.txt"
+    needs: [build, build-emulated]
+    if: ${{ always() && github.ref_name == 'main' && !cancelled() }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-slim
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Regenerate packages.txt
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: /bin/sh ./bin/update-release-index

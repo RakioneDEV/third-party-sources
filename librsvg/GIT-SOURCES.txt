@@ -1,0 +1,1 @@
+librsvg.tar.xz: https://gitlab.gnome.org/GNOME/librsvg.git commit 3bff095d38e1e174c5e9fd81f9a4d65d0ef09f77 (2.62.3)

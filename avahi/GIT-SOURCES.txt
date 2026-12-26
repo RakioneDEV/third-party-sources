@@ -1,0 +1,1 @@
+avahi.tar.xz: https://github.com/avahi/avahi commit 71b640e686964efb27cb708f4457ffaed183c319 (v0.9-rc5)

@@ -1,0 +1,1 @@
+gdk-pixbuf.tar.xz: https://gitlab.gnome.org/GNOME/gdk-pixbuf.git commit 3377ae234c5e2baebfaa08bca0a71541d7e9fa79 (2.44.7)

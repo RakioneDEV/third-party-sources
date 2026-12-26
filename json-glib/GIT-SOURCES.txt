@@ -1,0 +1,1 @@
+json-glib.tar.xz: https://gitlab.gnome.org/GNOME/json-glib.git commit 8273a7d2539c115c0eb1bcc9e8cd9d26fcde204a (1.10.8)

@@ -1,0 +1,1 @@
+libsecret.tar.xz: https://gitlab.gnome.org/GNOME/libsecret.git commit 4941c2f3088eb0ea4a180737b02e22320b8ff7a7 (0.21.8.2)

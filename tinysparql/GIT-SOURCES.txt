@@ -1,0 +1,1 @@
+tinysparql.tar.xz: https://gitlab.gnome.org/GNOME/tinysparql.git commit eb8ae5c29b489fdbdfb7cb814267d6258be6d13e (3.12.0)

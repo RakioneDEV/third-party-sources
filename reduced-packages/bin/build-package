@@ -1,0 +1,72 @@
+#!/bin/sh
+
+set -ex
+
+export ARCH="$(uname -m)"
+export CC=gcc
+export CXX=g++
+
+SCRIPT="$1"
+PACKAGE="${SCRIPT##*/}"
+PACKAGE="${PACKAGE%-mini.sh}"
+PACKAGE="${PACKAGE%-nano.sh}"
+BUILD_SCRIPT="${SCRIPT%.sh}"
+export BUILD_SCRIPT
+export PACKAGE
+export BUILD_DIR="$PWD"/tmpbuild
+export PKGBUILD="$BUILD_DIR"/PKGBUILD
+
+_cleanup() { rm -rf "$BUILD_DIR"; }
+trap _cleanup INT TERM EXIT
+
+export CMAKE_C_COMPILER_LAUNCHER=ccache
+export CMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+export PATH="$PWD:$PWD/bin:$PATH:/usr/bin/core_perl"
+chmod +x "$PWD"/bin/* "$PWD"/*.sh
+
+case "$FORCE_BUILD" in
+	1|2|3) echo "Forcing build! (FORCE_BUILD=$FORCE_BUILD)";;
+esac
+
+if [ -n "$ONE_PACKAGE" ] && [ "$ONE_PACKAGE" != "$PACKAGE" ]; then
+	>&2 echo "ONE_PACKAGE is set to '$ONE_PACKAGE'"
+	>&2 echo "Does not match '$PACKAGE', aborting..."
+	:> ~/OPERATION_ABORTED
+	exit 0
+fi
+
+COUNT=0
+while :; do
+	if "$SCRIPT"; then
+		if [ -f ~/OPERATION_ABORTED ]; then
+			exit 0
+		fi
+		echo "----------------------------------------"
+		echo "Package built successfully!"
+		echo "----------------------------------------"
+		break
+	else
+		rm -rf "$BUILD_DIR"
+		COUNT=$(( COUNT + 1))
+		if [ "$COUNT" -ge 2 ]; then
+			>&2 echo "----------------------------------------"
+			>&2 echo "Failed to build package 2 times"
+			>&2 echo "----------------------------------------"
+			exit 1
+		fi
+		>&2 echo "----------------------------------------"
+		>&2 echo "Failed to build package, trying again..."
+		>&2 echo "----------------------------------------"
+		sleep 60
+	fi
+done
+
+ccache -s -v
+
+mkdir ./dist
+pkgver=$(awk -F'=' '/pkgver=/{print $2; exit}' "$PKGBUILD")
+pkgrel=$(awk -F'=' '/pkgrel=/{print $2; exit}' "$PKGBUILD")
+echo "$pkgver-$pkgrel" > "./dist/$BUILD_SCRIPT-$ARCH.pkgver"
+sha256sum ./*.pkg.tar.*
+mv ./*.pkg.tar.* ./dist

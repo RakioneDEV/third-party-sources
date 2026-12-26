@@ -1,0 +1,1 @@
+libadwaita.tar.xz: https://gitlab.gnome.org/GNOME/libadwaita.git commit c9ab118612eee92324143783c4641c98eaded3f0 (1.10.0)

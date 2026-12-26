@@ -1,0 +1,1 @@
+libasyncns.tar.xz: https://git.0pointer.net/clone/libasyncns.git commit 68cd5aff1467638c086f1bedcc750e34917168e4 (copy from sources.archlinux.org)

@@ -1,0 +1,1 @@
+libmanette.tar.xz: https://gitlab.gnome.org/GNOME/libmanette.git commit 990f8797da563b32f15f56d5f297d9963aa59d9c (0.2.13)

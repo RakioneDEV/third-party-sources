@@ -1,0 +1,1 @@
+gupnp-igd.tar.xz: https://gitlab.gnome.org/GNOME/gupnp-igd.git commit e60764858374d776869605d39e5e4d1033e9ad4a (1.6.0)

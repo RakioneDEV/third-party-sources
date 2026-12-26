@@ -1,0 +1,1 @@
+gssdp.tar.xz: https://gitlab.gnome.org/GNOME/gssdp.git commit 273598c2a436593787be864692418751777ff144 (gssdp-1.6.6)

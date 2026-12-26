@@ -1,0 +1,1 @@
+libgudev.tar.xz: https://gitlab.gnome.org/GNOME/libgudev.git commit df7c9c9940160307aaeb31347f4776a46f8736a9 (238)

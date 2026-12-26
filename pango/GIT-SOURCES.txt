@@ -1,0 +1,1 @@
+pango.tar.xz: https://gitlab.gnome.org/GNOME/pango.git commit a9c6ec8cdd188a2cfecd7f2144fb0b4e6c02425e (1.59.0)

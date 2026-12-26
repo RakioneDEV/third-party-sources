@@ -1,0 +1,2 @@
+fribidi.tar.xz: https://github.com/fribidi/fribidi commit 15393e4937aa95bcf865d92143735746aeb654fa (v1.0.18)
+c2man.tar.xz: https://github.com/fribidi/c2man commit 577ed4095383ef5284225d45709e6b5f0598a064 (577ed4095383ef5284225d45709e6b5f0598a064)

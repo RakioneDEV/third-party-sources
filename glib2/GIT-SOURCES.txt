@@ -1,0 +1,2 @@
+glib.tar.xz: https://gitlab.gnome.org/GNOME/glib.git commit a8df3fa38e3ab2518424c703063ba16947b3fe98 (2.90.3)
+gvdb.tar.xz: https://gitlab.gnome.org/GNOME/gvdb.git commit 93b9891602b0428e1303ba6e94b46de6a11314f8 (HEAD)

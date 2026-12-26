@@ -1,0 +1,1 @@
+libdatrie.tar.xz: https://github.com/tlwg/libdatrie.git commit 45e981da7cd1d448663d901f2c1e180401ce09f1 (v0.2.14)

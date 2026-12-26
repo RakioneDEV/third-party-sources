@@ -1,0 +1,1 @@
+colord.tar.xz: https://github.com/hughsie/colord commit e3ee294acdc53d7f191e1090631d75f471e59d82 (1.4.8)
